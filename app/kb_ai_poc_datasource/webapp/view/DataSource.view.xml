@@ -4,7 +4,9 @@
     xmlns="sap.m"
     xmlns:f="sap.f"
     xmlns:core="sap.ui.core"
-    xmlns:u="sap.ui.unified">
+    xmlns:u="sap.ui.unified"
+    xmlns:l="sap.ui.layout"
+    xmlns:card="sap.f.cards">
 
     <f:DynamicPage id="dataSourceDynamicPageId">
         <f:title>
@@ -48,59 +50,112 @@
         </f:header>
 
         <f:content>
-            <VBox id="idDataSourceTableWrapper">
-                <OverflowToolbar id="idDataSourceOverflowToolbar" style="Clear">
-                    <Title id="idDataSourceTableTitle" text="{i18n>dataSource.tableTitle}" />
-                    <ToolbarSpacer id="idToolbarSpacer"/>
-                    <Button
-                        id="idRefreshFilesBtn"
-                        icon="sap-icon://refresh"
-                        tooltip="{i18n>dataSource.table.refresh}"
-                        press=".onRefreshFiles"/>
-                    <Button
-                        id="idDeleteFilesBtn"
-                        text="{i18n>dataSource.table.deleteFiles}"
-                        type="Emphasized"
-                        enabled="false"
-                        press=".onDeleteFiles"/>
-                </OverflowToolbar>
+            <l:Grid id="dataSourceContentGridId" defaultSpan="XL8 L8 M12 S12">
+                <VBox id="idDataSourceTableWrapper">
+                    <OverflowToolbar id="idDataSourceOverflowToolbar" style="Clear">
+                        <Title id="idDataSourceTableTitle" text="{i18n>dataSource.tableTitle}" />
+                        <ToolbarSpacer id="idToolbarSpacer"/>
+                        <Button
+                            id="idRefreshFilesBtn"
+                            icon="sap-icon://refresh"
+                            tooltip="{i18n>dataSource.table.refresh}"
+                            press=".onRefreshFiles"/>
+                        <Button
+                            id="idDeleteFilesBtn"
+                            text="{i18n>dataSource.table.deleteFiles}"
+                            type="Emphasized"
+                            enabled="false"
+                            press=".onDeleteFiles"/>
+                    </OverflowToolbar>
 
-                <Table
-                    id="idDataSourceTable"
-                    inset="false"
-                    growing="true"
-                    growingScrollToLoad="true"
-                    growingThreshold="20"
-                    mode="MultiSelect"
-                    fixedLayout="true"
-                    autoPopinMode="true"
-                    selectionChange=".onSelectionChange"
-                    sticky="ColumnHeaders"
-                    updateFinished=".onUpdateFinished">
-                    <columns>
-                        <Column id="dataSourceColFileName" width="auto">
-                            <header>
-                                <Label id="dataSourceColFileNameLabel" text="{i18n>dataSource.table.fileName}" />
-                            </header>
-                        </Column>
-                        <Column id="dataSourceColUploadDate" width="auto">
-                            <header>
-                                <Label id="dataSourceColUploadDateLabel" text="{i18n>dataSource.table.uploadedOn}" />
-                            </header>
-                        </Column>
-                        <Column id="dataSourceColUploadedBy" width="auto">
-                            <header>
-                                <Label id="dataSourceColUploadedByLabel" text="{i18n>dataSource.table.uploadedBy}" />
-                            </header>
-                        </Column>
-                        <Column id="dataSourceColStatus" width="auto">
-                            <header>
-                                <Label id="dataSourceColStatusLabel" text="{i18n>dataSource.table.status}" />
-                            </header>
-                        </Column>
-                    </columns>
-                </Table>
-            </VBox>
+                    <Table
+                        id="idDataSourceTable"
+                        inset="false"
+                        growing="true"
+                        growingScrollToLoad="true"
+                        growingThreshold="20"
+                        mode="MultiSelect"
+                        fixedLayout="true"
+                        autoPopinMode="true"
+                        selectionChange=".onSelectionChange"
+                        sticky="ColumnHeaders"
+                        updateFinished=".onUpdateFinished">
+                        <columns>
+                            <Column id="dataSourceColFileName" width="auto">
+                                <header>
+                                    <Label id="dataSourceColFileNameLabel" text="{i18n>dataSource.table.fileName}" />
+                                </header>
+                            </Column>
+                            <Column id="dataSourceColUploadDate" width="auto">
+                                <header>
+                                    <Label id="dataSourceColUploadDateLabel" text="{i18n>dataSource.table.uploadedOn}" />
+                                </header>
+                            </Column>
+                            <Column id="dataSourceColUploadedBy" width="auto">
+                                <header>
+                                    <Label id="dataSourceColUploadedByLabel" text="{i18n>dataSource.table.uploadedBy}" />
+                                </header>
+                            </Column>
+                            <Column id="dataSourceColStatus" width="auto">
+                                <header>
+                                    <Label id="dataSourceColStatusLabel" text="{i18n>dataSource.table.status}" />
+                                </header>
+                            </Column>
+                        </columns>
+                    </Table>
+                </VBox>
+
+                <f:Card id="integrationsCardId" busy="{integrations>/busy}">
+                    <f:layoutData>
+                        <l:GridData id="integrationsCardGridDataId" span="XL4 L4 M12 S12"/>
+                    </f:layoutData>
+                    <f:header>
+                        <card:Header id="integrationsCardHeaderId" title="{i18n>integrations.title}"/>
+                    </f:header>
+                    <f:content>
+                        <Table id="integrationsTableId">
+                            <columns>
+                                <Column id="integrationsColNameId">
+                                    <header>
+                                        <Label id="integrationsColNameLabelId" text="{i18n>integrations.name}"/>
+                                    </header>
+                                </Column>
+                                <Column id="integrationsColConnectionId" hAlign="End">
+                                    <header>
+                                        <Label id="integrationsColConnectionLabelId" text="{i18n>integrations.connection}"/>
+                                    </header>
+                                </Column>
+                            </columns>
+                            <items>
+                                <ColumnListItem id="integrationsJiraItemId">
+                                    <Text id="integrationsJiraNameId" text="{i18n>integrations.jira}"/>
+                                    <HBox id="integrationsJiraConnectionId" justifyContent="End">
+                                        <Button
+                                            id="integrationsJiraConnectBtnId"
+                                            text="{i18n>integrations.connect}"
+                                            visible="{= !${integrations>/jira/connected} }"
+                                            press=".onConnectJira"/>
+                                        <ObjectStatus
+                                            id="integrationsJiraConnectedId"
+                                            text="{i18n>integrations.connected}"
+                                            icon="sap-icon://sys-enter-2"
+                                            state="Success"
+                                            visible="{integrations>/jira/connected}"/>
+                                    </HBox>
+                                </ColumnListItem>
+                                <ColumnListItem id="integrationsGithubItemId">
+                                    <Text id="integrationsGithubNameId" text="{i18n>integrations.github}"/>
+                                    <Button
+                                        id="integrationsGithubConnectBtnId"
+                                        text="{i18n>integrations.connect}"
+                                        tooltip="{i18n>integrations.comingSoon}"
+                                        enabled="false"/>
+                                </ColumnListItem>
+                            </items>
+                        </Table>
+                    </f:content>
+                </f:Card>
+            </l:Grid>
         </f:content>
     </f:DynamicPage>
 
