@@ -21,5 +21,11 @@ service ChatbotService @(path: 'kb-ai-chatbot', cds.server.body_parser.limit: '1
 
     action deleteFile(filenames: array of String) returns String;
 
+    // The signed-in user's Atlassian OAuth connection, used by askChatbot for Jira tools
+    type JiraConnection { connected: Boolean; }
+    function jiraConnection() returns JiraConnection;
+    function jiraAuthorizeUrl() returns String;
+    // code and state come from the Atlassian redirect back to the app
+    action connectJira(code: String, state: String) returns JiraConnection;
 
 }

@@ -1,6 +1,7 @@
 const cds = require('@sap/cds');
 
 const { executePOSTDestination, executeGETDestination, executeDELETEDestination } = require('./handlers/dest.js');
+const jira = require('./handlers/jira.js');
 const mLogs = cds.log('logger');
 const { SUCCESS, INFO, ERROR, STATUS_CODE } = require('./constants/index');
 const { INSERT, DELETE } = require('@sap/cds/lib/ql/cds-ql.js');
@@ -32,6 +33,15 @@ class ChatbotService extends cds.ApplicationService {
                 // The API rejects an empty filename; leaving it out searches all files.
                 if (fileName) {
                     payload.filename = fileName;
+                }
+
+                // Jira tools act as the user once they connected Jira; the chat still answers without it
+                const jiraCredentials = await jira.credentials(req.user.id).catch((error) => {
+                    mLogs.warn('Jira credentials unavailable:', error.message);
+                    return null;
+                });
+                if (jiraCredentials) {
+                    payload.jira = jiraCredentials;
                 }
 
                 const res = await executePOSTDestination(reqAction, payload);
@@ -149,7 +159,20 @@ class ChatbotService extends cds.ApplicationService {
                     MESSAGE: ERROR.REQUEST_ERROR
                 };
             }
-        }); 
+        });
+
+        this.on('jiraConnection', (req) => jira.status(req.user.id));
+
+        this.on(['jiraAuthorizeUrl', 'connectJira'], async (req) => {
+            try {
+                return await (req.event === 'jiraAuthorizeUrl'
+                    ? jira.authorizeUrl(req.user.id)
+                    : jira.connect(req.user.id, req.data.code, req.data.state));
+            } catch (error) {
+                mLogs.error(`${req.event} failed:`, error.message);
+                return req.reject(error.status ?? STATUS_CODE.SERVER_ERROR, error.message);
+            }
+        });
 
         return super.init();
     }
