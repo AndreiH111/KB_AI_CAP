@@ -8,3 +8,11 @@ entity ChatbotData {
     sources: LargeString; // the answer's citations as JSON: [{ n, locator }]
     createdAt: Timestamp @cds.on.insert: $now;
 }
+
+// One Atlassian OAuth connection per user; not exposed by any service
+entity JiraConnections {
+    key userId: String;
+    clientId: String; // the OAuth client Atlassian issued the tokens to, needed to refresh them
+    tokens: LargeString; // AES-GCM sealed JSON { access_token, refresh_token }
+    expiresAt: Timestamp; // when access_token expires
+}

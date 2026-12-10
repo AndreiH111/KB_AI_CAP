@@ -28,6 +28,65 @@ sap.ui.define([
             });
 
             this._loadFiles();
+
+            this.getView().setModel(new JSONModel({ busy: true, jira: { connected: false } }), "integrations");
+            // The Jira login popup (jira-callback.html) reports how the login ended
+            this._oJiraChannel = new BroadcastChannel("jira-connect");
+            this._oJiraChannel.onmessage = (oEvent) => this._onJiraLoginEnded(oEvent.data);
+            this._loadJira();
+        },
+
+        async _jiraFetch(sPath) {
+            const oResponse = await fetch(`/odata/v4/kb-ai-chatbot/${sPath}`);
+            const oData = await oResponse.json();
+            if (!oResponse.ok) {
+                throw new Error(oData.error?.message);
+            }
+            return oData;
+        },
+
+        async _loadJira() {
+            const oModel = this.getView().getModel("integrations");
+            try {
+                oModel.setProperty("/jira", await this._jiraFetch("jiraConnection()"));
+            } catch (oError) {
+                console.error("Jira status error:", oError);
+            } finally {
+                oModel.setProperty("/busy", false);
+            }
+        },
+
+        _onJiraLoginEnded(oResult) {
+            const oBundle = this.getView().getModel("i18n").getResourceBundle();
+            if (oResult.connected) {
+                this.getView().getModel("integrations").setProperty("/jira/connected", true);
+                MessageToast.show(oBundle.getText("integrations.jira.connectSuccess"));
+            } else {
+                MessageBox.error(oBundle.getText("integrations.jira.connectFailed"), { details: oResult.error });
+            }
+        },
+
+        async onConnectJira() {
+            const oModel = this.getView().getModel("integrations");
+            const oBundle = this.getView().getModel("i18n").getResourceBundle();
+            // Opened before any await, or the browser blocks it as a popup nobody clicked for
+            const oPopup = window.open("", "jira-login", "popup,width=600,height=720");
+            oModel.setProperty("/busy", true);
+
+            try {
+                const sAuthorizeUrl = (await this._jiraFetch("jiraAuthorizeUrl()")).value;
+                if (oPopup) {
+                    oPopup.location.href = sAuthorizeUrl;
+                } else {
+                    window.location.assign(sAuthorizeUrl); // popup blocked: log in in this tab instead
+                }
+            } catch (oError) {
+                console.error("Jira connection error:", oError);
+                oPopup?.close();
+                MessageBox.error(oBundle.getText("integrations.jira.connectFailed"), { details: oError.message });
+            } finally {
+                oModel.setProperty("/busy", false);
+            }
         },
 
         _getItemTemplate() {
@@ -43,6 +102,7 @@ sap.ui.define([
 
         onExit() {
             clearTimeout(this._iStatusTimer);
+            this._oJiraChannel.close();
         },
 
         _loadFiles() {

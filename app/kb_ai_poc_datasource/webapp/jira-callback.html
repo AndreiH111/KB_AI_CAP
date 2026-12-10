@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Jira</title>
+</head>
+<body>
+    <script>
+        // Atlassian sends the Jira login popup back here: finish the connection, tell the app, close the popup
+        (async () => {
+            const params = new URLSearchParams(window.location.search);
+            const response = await fetch("/odata/v4/kb-ai-chatbot/connectJira", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ code: params.get("code"), state: params.get("state") })
+            }).catch(() => null);
+            const data = await response?.json().catch(() => null);
+            new BroadcastChannel("jira-connect").postMessage(
+                response?.ok ? { connected: true } : { error: data?.error?.message || params.get("error") || "Network error" }
+            );
+            window.close();
+            // Still open: the popup was blocked and the login ran in the app's own tab, so go back to the app
+            setTimeout(() => window.location.replace("index.html"), 500);
+        })();
+    </script>
+</body>
+</html>
