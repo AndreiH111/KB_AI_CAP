@@ -7,10 +7,12 @@
     "@sap-cloud-sdk/http-client": "^4.7.0",
     "@sap/cds": "^10.0.3",
     "@sap/xssec": "^4",
+    "ui5-bestpractice-lint": "^0.2.3",
     "xlsx": "^0.18.5"
   },
   "devDependencies": {
     "@cap-js/sqlite": "^3",
+    "@playwright/test": "^1.66.1",
     "@sap/cds-dk": "^10.0.3",
     "mbt": "^1.2.49",
     "rimraf": "^5.0.5"

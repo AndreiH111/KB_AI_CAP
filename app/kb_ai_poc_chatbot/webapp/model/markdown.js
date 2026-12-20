@@ -25,13 +25,13 @@ sap.ui.define([], function () {
         // code spans, <br> and links are set aside first so emphasis can't alter their contents
         const aKept = [];
         const keep = (sHtml) => "<" + (aKept.push(sHtml) - 1) + ">";
-        const restore = (sHtml) => sHtml.replace(KEPT, (sMatch, i) => aKept[i]);
+        const restore = (sHtml) => sHtml.replace(KEPT, (_, i) => aKept[i]);
 
         return restore(emphasis(escapeHtml(sText)
-            .replace(/`([^`]+)`/g, (sMatch, sCode) => keep("<code>" + sCode + "</code>"))
+            .replace(/`([^`]+)`/g, (_, sCode) => keep("<code>" + sCode + "</code>"))
             .replace(/&lt;br\s*\/?&gt;/gi, () => keep("<br>"))
             .replace(/\[([^\]]+)\]\(((?:[^()\s"]|\([^()\s"]*\))+)\)/g,
-                (sMatch, sLabel, sUrl) => keep("<a href=\"" + sUrl + "\">" + restore(emphasis(sLabel)) + "</a>"))));
+                (_, sLabel, sUrl) => keep("<a href=\"" + sUrl + "\">" + restore(emphasis(sLabel)) + "</a>"))));
     }
 
     function splitRow(sLine) {
@@ -55,7 +55,7 @@ sap.ui.define([], function () {
 
         for (; i < aLines.length && aLines[i].includes("|") && aLines[i].trim(); i++) {
             const aCells = splitRow(aLines[i]);
-            aRows.push(aColumns.map((sColumn, k) => inline(aCells[k] || ""))); // padded or cut to the header, as in GFM
+            aRows.push(aColumns.map((_, k) => inline(aCells[k] || ""))); // padded or cut to the header, as in GFM
         }
         aBlocks.push({ columns: aColumns.map((sColumn) => inline(sColumn)), rows: aRows });
         return i;

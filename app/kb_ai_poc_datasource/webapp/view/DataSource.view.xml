@@ -8,7 +8,7 @@
     xmlns:l="sap.ui.layout"
     xmlns:card="sap.f.cards">
 
-    <f:DynamicPage id="dataSourceDynamicPageId">
+    <f:DynamicPage id="dataSourceDynamicPageId" busyIndicatorDelay="0">
         <f:title>
             <f:DynamicPageTitle id="dataSourcePageTitleId">
                 <f:heading>
@@ -21,8 +21,8 @@
             <f:DynamicPageHeader id="dataSourceHeaderId" pinnable="true">
                 <f:content>
                     <VBox id="dataSourceUploadWrapperId" width="auto">
-                        <Label 
-                            id="dataSourceUploadLabelId" 
+                        <Label
+                            id="dataSourceUploadLabelId"
                             text="{i18n>dataSource.uploadLabel}"/>
 
                         <HBox id="dataSourceUploadVBoxId" width="auto">
@@ -53,7 +53,9 @@
             <l:Grid id="dataSourceContentGridId" defaultSpan="XL8 L8 M12 S12">
                 <VBox id="idDataSourceTableWrapper">
                     <OverflowToolbar id="idDataSourceOverflowToolbar" style="Clear">
-                        <Title id="idDataSourceTableTitle" text="{i18n>dataSource.tableTitle}" />
+                        <Title id="idDataSourceTableTitle"
+                            core:require="{formatMessage: 'sap/base/strings/formatMessage'}"
+                            text="{parts: ['i18n>dataSource.tableTitle', 'files>/count'], formatter: 'formatMessage'}"/>
                         <ToolbarSpacer id="idToolbarSpacer"/>
                         <Button
                             id="idRefreshFilesBtn"
@@ -70,6 +72,7 @@
 
                     <Table
                         id="idDataSourceTable"
+                        items="{path: 'files>/files', templateShareable: false}"
                         inset="false"
                         growing="true"
                         growingScrollToLoad="true"
@@ -102,6 +105,15 @@
                                 </header>
                             </Column>
                         </columns>
+                        <items>
+                            <ColumnListItem id="dataSourceFileItemId">
+                                <Text id="dataSourceFileNameId" text="{files>fileName}"/>
+                                <Text id="dataSourceUploadedOnId"
+                                    text="{path: 'files>uploadedOn', type: 'sap.ui.model.type.DateTime', formatOptions: {style: 'medium'}}"/>
+                                <Text id="dataSourceUploadedById" text="{files>uploadedBy}"/>
+                                <ObjectStatus id="dataSourceStatusId" text="{files>statusText}" state="{files>statusState}"/>
+                            </ColumnListItem>
+                        </items>
                     </Table>
                 </VBox>
 

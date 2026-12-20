@@ -1,12 +1,16 @@
 sap.ui.define([
     "sap/ui/core/mvc/Controller",
+    "sap/ui/core/IntervalTrigger",
     "sap/ui/model/json/JSONModel",
     "sap/m/MessageToast",
     "sap/m/MessageBox",
-    "sap/m/ObjectStatus",
-    "sap/ui/model/type/DateTime"
-], (Controller, JSONModel, MessageToast, MessageBox, ObjectStatus, DateTime) => {
+    "sap/m/library",
+    "sap/base/Log",
+    "../model/models"
+], (Controller, IntervalTrigger, JSONModel, MessageToast, MessageBox, mobileLibrary, Log, models) => {
     "use strict";
+
+    const STATUS_POLL_MS = 5000;
 
     // Backend index job status → status text and ObjectStatus state
     const STATUS = {
@@ -18,15 +22,15 @@ sap.ui.define([
 
     return Controller.extend("com.takeda.kbaipoc.controller.DataSource", {
         onInit() {
-            const oFilesModel = new JSONModel({
-                files: []
+            this._oService = this.getOwnerComponent().getModel();
+            this.getView().setModel(new JSONModel({ files: [], count: 0 }), "files");
+            this._oStatusPoll = new IntervalTrigger(0);
+            this._oStatusPoll.addListener(() => {
+                // IntervalTrigger also fires immediately when polling starts.
+                if (!this._pFiles) {
+                    this._loadFiles();
+                }
             });
-            this.getView().setModel(oFilesModel, "files");
-            this.byId("idDataSourceTable").bindItems({
-                path: "files>/files",
-                template: this._getItemTemplate()
-            });
-
             this._loadFiles();
 
             this.getView().setModel(new JSONModel({ busy: true, jira: { connected: false } }), "integrations");
@@ -36,21 +40,12 @@ sap.ui.define([
             this._loadJira();
         },
 
-        async _jiraFetch(sPath) {
-            const oResponse = await fetch(`/odata/v4/kb-ai-chatbot/${sPath}`);
-            const oData = await oResponse.json();
-            if (!oResponse.ok) {
-                throw new Error(oData.error?.message);
-            }
-            return oData;
-        },
-
         async _loadJira() {
             const oModel = this.getView().getModel("integrations");
             try {
-                oModel.setProperty("/jira", await this._jiraFetch("jiraConnection()"));
+                oModel.setProperty("/jira", await models.invoke(this._oService, "/jiraConnection(...)"));
             } catch (oError) {
-                console.error("Jira status error:", oError);
+                Log.error("Jira status error", oError.message);
             } finally {
                 oModel.setProperty("/busy", false);
             }
@@ -69,19 +64,19 @@ sap.ui.define([
         async onConnectJira() {
             const oModel = this.getView().getModel("integrations");
             const oBundle = this.getView().getModel("i18n").getResourceBundle();
-            // Opened before any await, or the browser blocks it as a popup nobody clicked for
-            const oPopup = window.open("", "jira-login", "popup,width=600,height=720");
+            // Reserve the OAuth popup during the click. URLHelper cannot return a handle for a later redirect.
+            const oPopup = open("", "jira-login", "popup,width=600,height=720");
             oModel.setProperty("/busy", true);
 
             try {
-                const sAuthorizeUrl = (await this._jiraFetch("jiraAuthorizeUrl()")).value;
+                const { value: sAuthorizeUrl } = await models.invoke(this._oService, "/jiraAuthorizeUrl(...)");
                 if (oPopup) {
                     oPopup.location.href = sAuthorizeUrl;
                 } else {
-                    window.location.assign(sAuthorizeUrl); // popup blocked: log in in this tab instead
+                    mobileLibrary.URLHelper.redirect(sAuthorizeUrl);
                 }
             } catch (oError) {
-                console.error("Jira connection error:", oError);
+                Log.error("Jira connection error", oError.message);
                 oPopup?.close();
                 MessageBox.error(oBundle.getText("integrations.jira.connectFailed"), { details: oError.message });
             } finally {
@@ -89,26 +84,20 @@ sap.ui.define([
             }
         },
 
-        _getItemTemplate() {
-            return new sap.m.ColumnListItem({
-                cells: [
-                    new sap.m.Text({ text: "{files>fileName}" }),
-                    new sap.m.Text({ text: { path: "files>uploadedOn", type: new DateTime({ style: "medium" }) } }),
-                    new sap.m.Text({ text: "{files>uploadedBy}" }),
-                    new ObjectStatus({ text: "{files>statusText}", state: "{files>statusState}" })
-                ]
-            });
-        },
-
         onExit() {
-            clearTimeout(this._iStatusTimer);
+            this._pFiles = null;
+            this._oStatusPoll.destroy();
             this._oJiraChannel.close();
         },
 
-        _loadFiles() {
-            fetch("/odata/v4/kb-ai-chatbot/readFiles()")
-            .then((oResponse) => oResponse.json())
-            .then((oData) => {
+        async _loadFiles() {
+            const pFiles = models.invoke(this._oService, "/readFiles(...)");
+            this._pFiles = pFiles;
+            try {
+                const oData = await pFiles;
+                if (this._pFiles !== pFiles) {
+                    return;
+                }
                 const aRawFiles = oData.value?.[0]?.files || [];
                 const oBundle = this.getOwnerComponent().getModel("i18n").getResourceBundle();
 
@@ -128,25 +117,19 @@ sap.ui.define([
                 this.getView().getModel("files").setProperty("/files", aFiles);
 
                 // Re-check while files are still being indexed so their status updates without a reload
-                clearTimeout(this._iStatusTimer);
-                if (aRawFiles.some((oFile) => ["queued", "running"].includes(oFile.status))) {
-                    this._iStatusTimer = setTimeout(() => this._loadFiles(), 5000);
+                const bIndexing = aRawFiles.some((oFile) => ["queued", "running"].includes(oFile.status));
+                this._oStatusPoll.setInterval(bIndexing ? STATUS_POLL_MS : 0);
+            } catch (oError) {
+                Log.error("Error loading files", oError.message);
+            } finally {
+                if (this._pFiles === pFiles) {
+                    this._pFiles = null;
                 }
-            })
-            .catch((oError) => {
-                console.error("Error loading files:", oError);
-            });
+            }
         },
 
-        _updateTableTitle(iCount) {
-            const oTitle = this.byId("idDataSourceTableTitle");
-            const oBundle = this.getView().getModel("i18n").getResourceBundle();
-            oTitle.setText(oBundle.getText("dataSource.tableTitle", [iCount]));
-        },
-        
         onUpdateFinished(oEvent) {
-            const iCount = oEvent.getSource().getItems().length;
-            this._updateTableTitle(iCount);
+            this.getView().getModel("files").setProperty("/count", oEvent.getParameter("actual"));
         },
 
         onRefreshFiles() {
@@ -160,136 +143,79 @@ sap.ui.define([
             this.byId("idDeleteFilesBtn").setEnabled(bHasSelection);
         },
 
-        onDeleteFiles: function () {
+        onDeleteFiles() {
+            const oPage = this.byId("dataSourceDynamicPageId");
             const oTable = this.byId("idDataSourceTable");
-            const aSelectedItems = oTable.getSelectedItems();
+            const aFileNames = oTable.getSelectedItems().map((oItem) =>
+                oItem.getBindingContext("files").getProperty("fileName")
+            );
             const oBundle = this.getView().getModel("i18n").getResourceBundle();
-            
-            MessageBox.confirm(oBundle.getText("dataSource.delete.confirm"),
-            {
+
+            MessageBox.confirm(oBundle.getText("dataSource.delete.confirm"), {
                 actions: [MessageBox.Action.OK, MessageBox.Action.CANCEL],
                 emphasizedAction: MessageBox.Action.OK,
-                
-                onClose: (sAction) => {
+                onClose: async (sAction) => {
                     if (sAction !== MessageBox.Action.OK) {
                         return;
                     }
-                    
-                    const aFileNames = aSelectedItems.map((oItem) =>
-                        oItem.getBindingContext("files").getObject().fileName
-                    );
-                    fetch("/odata/v4/kb-ai-chatbot/deleteFile", {
-                        method: "POST",
-                        headers: {
-                            "Content-Type": "application/json"
-                        },
-                        body: JSON.stringify({
-                            filenames: aFileNames
-                                })
-                            })
-                            .then((oResponse) =>
-                                oResponse.json().then((oResult) => ({
-                                    ok: oResponse.ok,
-                                    result: oResult
-                                }))
-                            )
-                        .then(({ ok, result }) => {
-                            if (!ok || result.statusCode >= 400) {
-                                throw new Error(
-                                    result?.message ||
-                                    oBundle.getText("dataSource.delete.error")
-                                );
-                            }
-                    
-                            MessageToast.show(oBundle.getText("dataSource.delete.success"));
-                    
-                            oTable.removeSelections(true);
-                            this.byId("idDeleteFilesBtn").setEnabled(false);
-                    
-                            this._loadFiles();
-                        })
-                        .catch((oError) => {
-                            console.error("Delete Error:", oError);
-                    
-                            MessageBox.error(
-                                oError.message ||
-                                oBundle.getText("dataSource.delete.error")
-                            );
-                        });
+
+                    oPage.setBusy(true);
+                    try {
+                        await models.invoke(this._oService, "/deleteFile(...)", { filenames: aFileNames });
+                        MessageToast.show(oBundle.getText("dataSource.delete.success"));
+                        oTable.removeSelections(true);
+                        this.byId("idDeleteFilesBtn").setEnabled(false);
+                        await this._loadFiles();
+                    } catch (oError) {
+                        Log.error("Delete error", oError.message);
+                        MessageBox.error(oError.message || oBundle.getText("dataSource.delete.error"));
+                    } finally {
+                        oPage.setBusy(false);
                     }
                 }
-            );
+            });
         },
 
         handleUploadPress() {
             const oUploader = this.byId("fileUploader");
-            const oDomRef = oUploader.getFocusDomRef();
+            const oFile = oUploader.getFocusDomRef()?.files?.[0];
             const oBundle = this.getView().getModel("i18n").getResourceBundle();
-            
-            if (!oDomRef || !oDomRef.files.length) {MessageToast.show(oBundle.getText("dataSource.upload.selectFile"));
+
+            if (!oFile) {
+                MessageToast.show(oBundle.getText("dataSource.upload.selectFile"));
                 return;
             }
-            
-            const oFile = oDomRef.files[0];
-            
-            if (!oFile) {MessageToast.show(oBundle.getText("dataSource.upload.selectFile"));
+
+            const aExistingFiles = this.getView().getModel("files").getProperty("/files");
+            if (aExistingFiles.some((oExistingFile) => oExistingFile.fileName === oFile.name)) {
+                MessageBox.error(oBundle.getText("dataSource.upload.fileExists", [oFile.name]));
                 return;
             }
-            
-            const oFilesModel = this.getView().getModel("files");
-            const aExistingFiles = oFilesModel.getProperty("/files") || [];
 
-            const bFileAlreadyExists = aExistingFiles.some((oExistingFile) =>
-                oExistingFile.fileName === oFile.name
-            );
-
-            if (bFileAlreadyExists) {MessageBox.error(oBundle.getText("dataSource.upload.fileExists", [oFile.name]));
-            return;
-            }
-
+            const oPage = this.byId("dataSourceDynamicPageId");
             const oReader = new FileReader();
-            oReader.onload = async (oEvent) => {
+            oPage.setBusy(true);
+            oReader.onerror = () => {
+                oPage.setBusy(false);
+                MessageBox.error(oBundle.getText("dataSource.upload.error"));
+            };
+            oReader.onload = async () => {
                 try {
-                    const sBase64 = oEvent.target.result.split(",")[1];
-                    const oPayload = {
-                        file: sBase64,
+                    await models.invoke(this._oService, "/uploadFile(...)", {
+                        file: oReader.result.split(",")[1],
                         fileName: oFile.name
-                    };
-                    const oResponse = await fetch("/odata/v4/kb-ai-chatbot/uploadFile", 
-                        {
-                            method: "POST",
-                            headers: {
-                                "Content-Type": "application/json"
-                            },
-                            body: JSON.stringify(oPayload)
-                        });
-
-                    const oResult = await oResponse.json();
-
-                    if (!oResponse.ok || oResult.statusCode >= 400) {
-                        const sErrorMessage =
-                            oResult?.detail ||
-                            oResult?.message ||
-                            oResult?.data?.detail ||
-                            oResult?.error?.message ||
-                            oBundle.getText("dataSource.upload.failed");
-
-                        throw new Error(sErrorMessage);
-                    }
-
+                    });
                     MessageToast.show(oBundle.getText("dataSource.upload.success"));
                     oUploader.clear();
-                    this._loadFiles();
+                    await this._loadFiles();
                 } catch (oError) {
-                    console.error("Upload Error:", oError);
-
-                    MessageBox.error(
-                        oError.message || oBundle.getText("dataSource.upload.error")
-                    );
+                    Log.error("Upload error", oError.message);
+                    MessageBox.error(oError.message || oBundle.getText("dataSource.upload.failed"));
+                } finally {
+                    oPage.setBusy(false);
                 }
             };
             oReader.readAsDataURL(oFile);
         }
-
     });
 });
