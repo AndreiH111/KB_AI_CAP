@@ -37,7 +37,7 @@ test("upload, poll indexing status and delete a file", async ({ page }, testInfo
     await page.screenshot({ path: testInfo.outputPath("duplicate.png") });
     await page.getByRole("button", { name: "Close", exact: true }).click();
 
-    await row.getByRole("checkbox").click();
+    await row.getByRole("checkbox", { name: "Item Selection" }).click();
     const deleteFiles = page.getByRole("button", { name: "Delete Files" });
     await deleteFiles.click();
     await page.getByRole("button", { name: "Cancel" }).click();
@@ -58,13 +58,14 @@ test("a destination error keeps the selected file available for retry", async ({
     await page.goto(dataSources);
     const row = page.getByRole("row").filter({ hasText: "retry.txt" });
     await expect(row).toContainText("Failed");
-    await row.getByRole("checkbox").click();
+    const selection = row.getByRole("checkbox", { name: "Item Selection" });
+    await selection.click();
     await page.getByRole("button", { name: "Delete Files" }).click();
     await page.getByRole("button", { name: "OK", exact: true }).click();
     await expect(page.getByText("Cannot delete file")).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath("delete-error.png") });
     await page.getByRole("button", { name: "Close", exact: true }).click();
-    await expect(row.getByRole("checkbox")).toBeChecked();
+    await expect(selection).toBeChecked();
 });
 
 test("Jira login updates the integrations card through the popup callback", async ({ page, context }) => {
