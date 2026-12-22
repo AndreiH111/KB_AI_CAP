@@ -3,7 +3,10 @@
   "sap.app": {
     "id": "com.takeda.kbaipoc",
     "type": "application",
-    "i18n": "i18n/i18n.properties",
+    "i18n": {
+      "bundleUrl": "i18n/i18n.properties",
+      "fallbackLocale": ""
+    },
     "applicationVersion": {
       "version": "0.0.1"
     },
@@ -14,6 +17,15 @@
       "id": "@sap/generator-fiori:basic",
       "version": "1.25.0",
       "toolsId": "873687a7-8161-4edf-838d-f2f41647ee8c"
+    },
+    "dataSources": {
+      "mainService": {
+        "uri": "/odata/v4/kb-ai-chatbot/",
+        "type": "OData",
+        "settings": {
+          "odataVersion": "4.0"
+        }
+      }
     }
   },
   "sap.ui": {
@@ -40,7 +52,8 @@
         "sap.f": {},
         "sap.m": {},
         "sap.ui.core": {},
-        "sap.ui.layout": {}
+        "sap.ui.layout": {},
+        "sap.ui.unified": {}
       }
     },
     "contentDensities": {
@@ -48,10 +61,18 @@
       "cozy": true
     },
     "models": {
+      "": {
+        "dataSource": "mainService",
+        "preload": true,
+        "settings": {
+          "operationMode": "Server"
+        }
+      },
       "i18n": {
         "type": "sap.ui.model.resource.ResourceModel",
         "settings": {
-          "bundleName": "com.takeda.kbaipoc.i18n.i18n"
+          "bundleName": "com.takeda.kbaipoc.i18n.i18n",
+          "fallbackLocale": ""
         }
       }
     },

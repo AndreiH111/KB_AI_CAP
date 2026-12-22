@@ -20,6 +20,8 @@ history/
 mta_archives/
 
 # Other
+test-screenshots/
+playwright-report/
 .DS_Store
 *.orig
 *.log

@@ -3,7 +3,7 @@ sap.ui.define([
 ], function (Opa5) {
 	"use strict";
 	var sViewName = "DataSource";
-	
+
 	Opa5.createPageObjects({
 		onTheViewPage: {
 
@@ -13,7 +13,7 @@ sap.ui.define([
 
 				iShouldSeeThePageView: function () {
 					return this.waitFor({
-						id: "page",
+						id: "dataSourceDynamicPageId",
 						viewName: sViewName,
 						success: function () {
 							Opa5.assert.ok(true, "The " + sViewName + " view is displayed");

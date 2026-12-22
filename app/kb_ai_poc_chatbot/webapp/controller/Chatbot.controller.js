@@ -10,6 +10,8 @@ sap.ui.define([
 ], function (Controller, JSONModel, MessageBox, FormattedText, Table, Column, ColumnListItem, markdown) {
     "use strict";
 
+    const ASSISTANT_ROLE = "assistant";
+
     return Controller.extend("com.takeda.kbaipocchatbot.controller.Chatbot", {
         // Factory for the blocks of an AI answer (see model/markdown): formatted text or a table
         createAnswerBlock: function (sId, oContext) {
@@ -27,7 +29,7 @@ sap.ui.define([
                 items: {
                     path: "chat>rows",
                     factory: (sRowId, oRowContext) => new ColumnListItem(sRowId, {
-                        cells: oRowContext.getObject().map((sCell, i) => new FormattedText({ htmlText: "{chat>" + i + "}" }))
+                        cells: oRowContext.getObject().map((_, i) => new FormattedText({ htmlText: "{chat>" + i + "}" }))
                     })
                 }
             });
@@ -91,7 +93,7 @@ sap.ui.define([
                     mChats[sKey] = mChats[sKey] || { key: sKey, title: oRow.chatbotQuestion, messages: [] };
                     mChats[sKey].messages.push(
                         { role: "user", text: oRow.chatbotQuestion },
-                        { role: "assistant", blocks: markdown.toBlocks(oRow.chatbotAnswer), sources: Array.isArray(aSources) ? aSources : [] }
+                        { role: ASSISTANT_ROLE, blocks: markdown.toBlocks(oRow.chatbotAnswer), sources: Array.isArray(aSources) ? aSources : [] }
                     );
                 });
                 const aChatHistory = Object.values(mChats);
@@ -144,6 +146,10 @@ sap.ui.define([
                 return;
             }
 
+            if (!oSelectedChat.messages.length) {
+                oSelectedChat.title = sMessage;
+            }
+
             oSelectedChat.messages.push({
                 role: "user",
                 timestamp: sTime,
@@ -152,18 +158,14 @@ sap.ui.define([
 
             const oBundle = this.getOwnerComponent().getModel("i18n").getResourceBundle();
             const oAnswer = {
-                role: "assistant",
+                role: ASSISTANT_ROLE,
                 timestamp: sTime,
                 blocks: markdown.toBlocks(oBundle.getText("assistantThinking"))
             };
 
             oSelectedChat.messages.push(oAnswer);
 
-            oSelectedChat.description = "Today, " + sTime;
-
-            if (oSelectedChat.title === "New Chat" && oSelectedChat.messages.length === 2) {
-                oSelectedChat.title = sMessage;
-            }
+            oSelectedChat.description = oBundle.getText("chatToday", [sTime]);
 
             oModel.setProperty("/chatHistory", aChatHistory);
             oModel.setProperty("/title", oSelectedChat.title);
@@ -251,14 +253,15 @@ sap.ui.define([
 
         onNewChat: function () {
             const oModel = this.getView().getModel("chat");
+            const oBundle = this.getOwnerComponent().getModel("i18n").getResourceBundle();
             const aChatHistory = oModel.getProperty("/chatHistory");
             const sKey = crypto.randomUUID();
-            const sTime = this._getCurrentTime();
+            const aMessages = [];
             const oNewChat = {
                 key: sKey,
-                title: "New Chat",
-                description: "Today, " + sTime,
-                messages: []
+                title: oBundle.getText("newChatTitle"),
+                description: oBundle.getText("chatToday", [this._getCurrentTime()]),
+                messages: aMessages
             };
 
             aChatHistory.unshift(oNewChat);
@@ -266,7 +269,7 @@ sap.ui.define([
             oModel.setProperty("/chatHistory", aChatHistory);
             oModel.setProperty("/selectedChatKey", sKey);
             oModel.setProperty("/title", oNewChat.title);
-            oModel.setProperty("/messages", oNewChat.messages);
+            oModel.setProperty("/messages", aMessages);
 
             this.byId("chatFeedInputId").setValue("");
             this._delayedScrollToBottom();
@@ -281,7 +284,8 @@ sap.ui.define([
             });
 
             if (!oSelectedChat) {
-                oModel.setProperty("/title", "New Chat");
+                const oBundle = this.getOwnerComponent().getModel("i18n").getResourceBundle();
+                oModel.setProperty("/title", oBundle.getText("newChatTitle"));
                 oModel.setProperty("/messages", []);
                 return;
             }

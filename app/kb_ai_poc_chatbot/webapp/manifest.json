@@ -3,7 +3,10 @@
   "sap.app": {
     "id": "com.takeda.kbaipocchatbot",
     "type": "application",
-    "i18n": "i18n/i18n.properties",
+    "i18n": {
+      "bundleUrl": "i18n/i18n.properties",
+      "fallbackLocale": ""
+    },
     "applicationVersion": {
       "version": "0.0.1"
     },
@@ -59,7 +62,8 @@
       "i18n": {
         "type": "sap.ui.model.resource.ResourceModel",
         "settings": {
-          "bundleName": "com.takeda.kbaipocchatbot.i18n.i18n"
+          "bundleName": "com.takeda.kbaipocchatbot.i18n.i18n",
+          "fallbackLocale": ""
         }
       },
       "": {

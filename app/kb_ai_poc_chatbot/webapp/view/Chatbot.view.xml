@@ -229,7 +229,7 @@
                                                     alignItems="Center"
                                                     renderType="Bare"
                                                     class="sapUiTinyMarginBottom">
-                                                    
+
                                                     <core:Icon
                                                         id="messageRoleIconId"
                                                         src="{= ${chat>role} === 'user' ? 'sap-icon://person-placeholder' : 'sap-icon://discussion-2' }"

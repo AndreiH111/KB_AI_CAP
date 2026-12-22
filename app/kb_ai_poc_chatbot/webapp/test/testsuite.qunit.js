@@ -18,9 +18,7 @@ sap.ui.define(function () {
             }
         },
         tests: {
-            "unit/model/markdown": {
-                title: "Unit tests for model/markdown"
-            }
+            "unit/model/markdown": {}
         }
     };
 });
